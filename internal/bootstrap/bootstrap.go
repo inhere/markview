@@ -37,6 +37,11 @@ type options struct {
 var appOptions options
 var showVersion bool
 var globalMode bool
+
+// noSaveProject 为 true 时不把当前目录写入项目 registry（临时预览用）。
+// 它只影响 bootstrap 的 registry 写入，不属于项目运行态配置，因此用包级开关。
+var noSaveProject bool
+
 var openBrowser = sysutil.OpenBrowser
 var cliPortFlagVisited bool
 var cliPrivateFlagVisited bool
@@ -91,6 +96,9 @@ func newCommand(options options) *cflag.CFlags {
 	)
 	cmd.BoolVar(&config.Cfg.NoBrowser, "no-browser", false,
 		"Do not open the local preview URL in browser after server starts",
+	)
+	cmd.BoolVar(&noSaveProject, "no-save", false,
+		"Do not record this directory in the saved projects registry (temporary preview)",
 	)
 	cmd.BoolVar(&globalMode, "global", false,
 		"Serve all saved projects from one local server",
@@ -248,6 +256,11 @@ func listenAndRememberProjectPort(targetDir string) (net.Listener, int, error) {
 	listener, actualPort, err := listenProjectPortFromRegistry(host, targetDir, registry, preferDefault)
 	if err != nil {
 		return nil, 0, err
+	}
+
+	// --no-save：临时预览不写回项目 registry，项目的端口记忆与项目列表保持原样
+	if noSaveProject {
+		return listener, actualPort, nil
 	}
 
 	if err := projects.Upsert(registry, targetDir, actualPort, time.Now()); err != nil {

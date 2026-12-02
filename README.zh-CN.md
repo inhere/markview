@@ -72,11 +72,14 @@ markview "path/to/docs" "intro.md"
 # 预览单个 Markdown 或 HTML 入口文件
 markview "path/to/docs/intro.md"
 markview "path/to/docs/preview.html"
+
+# 临时预览：不把该目录记入项目列表
+markview --no-save "path/to/docs"
 ```
 
 传入单个 `.md`、`.html` 或 `.htm` 文件时，MarkView 会将文件所在目录作为服务根目录，并将该文件作为默认入口。Markdown 使用 MarkView 阅读器渲染；HTML 从 `/` 直接提供，页面中的相对资源会继续相对于入口文件所在目录解析。
 
-未指定端口时，MarkView 会自动选择并记住项目端口；可用时优先使用 `6100`。
+未指定端口时，MarkView 会自动选择并记住项目端口；可用时优先使用 `6100`。正常启动还会把目录写入项目 registry（`--projects list` 与 `--global` 都读它）。临时预览可加 `--no-save`：该目录以前保存过则仍沿用其端口，但本次启动不会新增或更新记录。
 
 > 示例文档见 [example/](example/)。
 

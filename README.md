@@ -72,11 +72,14 @@ markview "path/to/docs" "intro.md"
 # Preview a single Markdown or HTML entry file
 markview "path/to/docs/intro.md"
 markview "path/to/docs/preview.html"
+
+# Preview without recording the directory in the saved projects registry
+markview --no-save "path/to/docs"
 ```
 
 A single `.md`, `.html`, or `.htm` file argument uses its parent directory as the serving root and opens that file as the default entry. Markdown files use the MarkView reader; HTML files are served directly from `/`, so their relative assets resolve beside the entry file.
 
-When no port is specified, MarkView automatically chooses and remembers a project port, preferring `6100` when available.
+When no port is specified, MarkView automatically chooses and remembers a project port, preferring `6100` when available. A normal start also records the directory in the saved projects registry, which `--projects list` and `--global` use. Pass `--no-save` for a temporary preview: the port is still picked up from the registry when the directory was saved before, but this run does not add or update the entry.
 
 ### Serve all saved projects
 

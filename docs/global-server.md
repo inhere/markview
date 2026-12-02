@@ -78,6 +78,8 @@ markview --projects remove <name-or-path>
 markview --projects prune
 ```
 
+用 `--no-save` 启动的临时预览不会写入 registry（也不会更新该项目的端口记忆），因此不会出现在上面的列表与 global 主页里。
+
 Global server 会在每次请求主页或项目路由时重新读取 registry，因此：
 
 - 新增项目后，刷新主页即可看到项目卡片；

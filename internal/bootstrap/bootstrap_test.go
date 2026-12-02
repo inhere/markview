@@ -773,6 +773,31 @@ func TestListenAndRememberProjectPortUsesHookRegistryPath(t *testing.T) {
 	})
 }
 
+// --no-save 临时启过的目录不能进入项目 registry（否则会污染项目列表）
+func TestListenAndRememberProjectPortNoSaveKeepsRegistry(t *testing.T) {
+	targetDir := t.TempDir()
+
+	origCfg := config.Cfg
+	t.Cleanup(func() { config.Cfg = origCfg })
+	config.Cfg = config.Config{PortSource: config.PortSourceUnset, Private: true}
+	origNoSave := noSaveProject
+	t.Cleanup(func() { noSaveProject = origNoSave })
+	noSaveProject = true
+	setUserRegistryHome(t)
+
+	withTempProjectRegistry(t, projects.Registry{}, func(path string) {
+		listener, actualPort, err := listenAndRememberProjectPort(targetDir)
+		assert.NoErr(t, err)
+		defer listener.Close()
+
+		assert.True(t, actualPort > 0)
+		loaded, err := projects.Load(path)
+		assert.NoErr(t, err)
+		_, ok := loaded[projectsMustKey(t, targetDir)]
+		assert.False(t, ok)
+	})
+}
+
 func reserveConsecutivePorts(t *testing.T, count int) ([]int, func()) {
 	t.Helper()
 
