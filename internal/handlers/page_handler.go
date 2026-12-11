@@ -485,12 +485,12 @@ func renderPageMainContentForProject(w http.ResponseWriter, mainData *PageData, 
 func buildPageDataForTarget(filePath, targetDir string) (*PageData, error) {
 	info, err := os.Stat(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to stat file: %v", err)
+		return nil, fmt.Errorf("failed to stat file: %v", err)
 	}
 
 	contentHTML, err := renderMarkdownContent(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to render markdown: %v", err)
+		return nil, fmt.Errorf("failed to render markdown: %v", err)
 	}
 
 	fileName := filepath.Base(filePath)
@@ -502,7 +502,7 @@ func buildPageDataForTarget(filePath, targetDir string) (*PageData, error) {
 
 	currentRelativePath, err := filepath.Rel(targetDir, filePath)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to resolve current file path: %v", err)
+		return nil, fmt.Errorf("failed to resolve current file path: %v", err)
 	}
 
 	return &PageData{
@@ -521,12 +521,12 @@ func buildPageDataForTarget(filePath, targetDir string) (*PageData, error) {
 func buildDirectoryListingPageDataForTarget(dirPath, targetDir string, cfg config.Config) (*PageData, string, error) {
 	info, err := os.Stat(dirPath)
 	if err != nil {
-		return nil, "", fmt.Errorf("Failed to stat directory: %v", err)
+		return nil, "", fmt.Errorf("failed to stat directory: %v", err)
 	}
 
 	currentRelativePath, err := filepath.Rel(targetDir, dirPath)
 	if err != nil {
-		return nil, "", fmt.Errorf("Failed to resolve current directory path: %v", err)
+		return nil, "", fmt.Errorf("failed to resolve current directory path: %v", err)
 	}
 	currentRelativePath = utils.NormalizeRelativePath(currentRelativePath)
 	if currentRelativePath == "." {
@@ -539,7 +539,7 @@ func buildDirectoryListingPageDataForTarget(dirPath, targetDir string, cfg confi
 	}
 	contentHTML, err := renderMarkdownSource([]byte(rawMarkdown))
 	if err != nil {
-		return nil, "", fmt.Errorf("Failed to render directory listing: %v", err)
+		return nil, "", fmt.Errorf("failed to render directory listing: %v", err)
 	}
 
 	fileName := filepath.Base(dirPath)
@@ -567,7 +567,7 @@ func buildDirectoryListingPageDataForTarget(dirPath, targetDir string, cfg confi
 func buildDirectoryListingMarkdownForConfig(dirPath, relativeDir string, cfg config.Config) (string, error) {
 	nodes, err := buildFileTreeDir(dirPath, relativeDir, cfg)
 	if err != nil {
-		return "", fmt.Errorf("Failed to build directory listing: %v", err)
+		return "", fmt.Errorf("failed to build directory listing: %v", err)
 	}
 
 	title := filepath.Base(dirPath)

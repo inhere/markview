@@ -25,6 +25,8 @@ type nativeWatcher interface {
 }
 
 // skipWatchDirectory 判断目录是否应排除在监听范围之外。
+//
+//lint:ignore U1000 只被 !windows 的 fsnotify 后端调用，Windows 下分析时看不到调用点。
 func skipWatchDirectory(relativePath, name string, cfg config.Config) bool {
 	if shouldSkipDirForConfig(name, cfg) {
 		return true
