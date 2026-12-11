@@ -175,6 +175,64 @@ describe('sidebar scroll behavior', () => {
         }
     });
 
+    test('hovering the files icon in the collapsed rail opens the file list flyout', async () => {
+        const dom = new JSDOM(`<!doctype html><body class="sidebar-collapsed">
+            <aside class="files-pane sidebar sidebar-collapsed">
+                <button id="sidebar-collapse-btn"></button>
+                <div class="sidebar-panels">
+                    <section class="sidebar-panel sidebar-panel-files" id="files-panel">
+                        <div class="sidebar-scroll"></div>
+                    </section>
+                </div>
+                <button class="sidebar-icon-btn" data-panel="files"></button>
+                <button class="sidebar-icon-btn" data-panel="toc"></button>
+            </aside>
+        </body>`, {
+            url: 'http://localhost/docs/page',
+        });
+        const { document } = dom.window;
+        const previousWindow = globalThis.window;
+        const previousDocument = globalThis.document;
+        const previousHTMLElement = globalThis.HTMLElement;
+        // @ts-expect-error test env override
+        globalThis.window = dom.window;
+        // @ts-expect-error test env override
+        globalThis.document = document;
+        // @ts-expect-error test env override
+        globalThis.HTMLElement = dom.window.HTMLElement;
+
+        try {
+            setupSidebarCollapse();
+            const filesBtn = document.querySelector('[data-panel="files"]') as HTMLButtonElement;
+            const panels = document.querySelector('.sidebar-panels') as HTMLElement;
+
+            filesBtn.dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+            expect(panels.classList.contains('flyout-open')).toBe(true);
+            expect(filesBtn.getAttribute('aria-expanded')).toBe('true');
+
+            // 从图标移进浮层时不应立刻关闭
+            filesBtn.dispatchEvent(new dom.window.MouseEvent('mouseleave'));
+            panels.dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+            await new Promise(resolve => setTimeout(resolve, 240));
+            expect(panels.classList.contains('flyout-open')).toBe(true);
+
+            panels.dispatchEvent(new dom.window.MouseEvent('mouseleave'));
+            await new Promise(resolve => setTimeout(resolve, 240));
+            expect(panels.classList.contains('flyout-open')).toBe(false);
+            expect(filesBtn.getAttribute('aria-expanded')).toBe('false');
+
+            // 点击图标仍然展开侧栏，并收掉浮层
+            filesBtn.dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+            filesBtn.click();
+            expect(document.querySelector('.files-pane')?.classList.contains('sidebar-collapsed')).toBe(false);
+            expect(panels.classList.contains('flyout-open')).toBe(false);
+        } finally {
+            globalThis.window = previousWindow;
+            globalThis.document = previousDocument;
+            globalThis.HTMLElement = previousHTMLElement;
+        }
+    });
+
     test('sidebar resize drag updates css variable and persists final width', () => {
         const dom = new JSDOM(`<!doctype html><body>
             <aside class="files-pane sidebar">

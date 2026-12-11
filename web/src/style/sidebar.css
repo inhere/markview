@@ -55,7 +55,24 @@
 .sidebar-collapsed .sidebar-header {
     border-bottom: 1px solid var(--border-light);
     margin-bottom: 10px;
+    /* 窄栏只有 48px：品牌、状态点、展开按钮改为居中单列，避免挤成一行溢出 */
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 6px;
+}
+
+.sidebar-collapsed .sidebar-collapsed-header {
     padding: 0;
+    gap: 8px;
+}
+
+.sidebar-collapsed .sidebar-collapsed-logo {
+    margin-top: 0;
+}
+
+.sidebar-collapsed .sidebar-collapse-btn {
+    margin-left: 0;
 }
 
 .sidebar-collapsed .sidebar-header .doc-meta,
@@ -122,6 +139,41 @@
     display: none;
 }
 
+/* 收起状态下悬停 Files 图标：文件列表从窄栏右侧浮出，无需展开侧栏。
+   选择器与 layout.css 的 body.sidebar-collapsed .files-pane .sidebar-panels（display:none）
+   同级对齐，否则那条 body 开头的规则优先级更高会把浮层压成 display:none */
+@media (min-width: 1024px) {
+    /* 收起时窄栏自身不用滚动，放开 overflow 否则浮层会被 .files-pane 的 overflow:auto 裁掉 */
+    body.sidebar-collapsed .files-pane {
+        overflow: visible;
+    }
+
+    body.sidebar-collapsed .files-pane .sidebar-panels.flyout-open {
+        display: flex;
+        position: absolute;
+        top: 8px;
+        left: calc(100% + 6px);
+        width: 280px;
+        max-height: calc(100vh - 40px);
+        padding: 10px;
+        gap: 0;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-light);
+        border-radius: 10px;
+        box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
+        z-index: 60;
+    }
+
+    /* 浮层里始终展开文件区，否则 Files 已收起时只会浮出一条空标题 */
+    body.sidebar-collapsed .files-pane .sidebar-panels.flyout-open .sidebar-panel-files.files-collapsed {
+        flex: 1;
+    }
+
+    body.sidebar-collapsed .files-pane .sidebar-panels.flyout-open .sidebar-panel-files.files-collapsed .sidebar-scroll {
+        display: block;
+    }
+}
+
 html[data-layout="compact"] body.sidebar-collapsed .toc-pane {
     display: none;
 }
@@ -136,7 +188,9 @@ html[data-layout="compact"] body.sidebar-collapsed .toc-pane {
 /* In collapsed state, icons appear right after header */
 .sidebar-collapsed .sidebar-icons {
     display: flex;
-    margin-top: 0x;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0;
 }
 
 .sidebar-icon-btn {

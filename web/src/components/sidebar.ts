@@ -424,6 +424,42 @@ export function setupSidebarCollapse() {
 
     // Sidebar icon buttons (for collapsed state)
     const iconButtons = document.querySelectorAll('.sidebar-icon-btn');
+
+    // 收起状态下悬停 Files 图标：从窄栏右侧浮出文件列表（就是真实的 .sidebar-panels，
+    // 所以搜索、树展开、当前文件高亮都能直接用）
+    const filesIconBtn = document.querySelector<HTMLButtonElement>('.sidebar-icon-btn[data-panel="files"]');
+    const panelsEl = sidebar.querySelector<HTMLElement>('.sidebar-panels');
+    let flyoutTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const closeFilesFlyout = () => {
+        clearTimeout(flyoutTimer);
+        panelsEl?.classList.remove('flyout-open');
+        filesIconBtn?.setAttribute('aria-expanded', 'false');
+    };
+
+    const openFilesFlyout = () => {
+        if (!sidebar.classList.contains('sidebar-collapsed')) return;
+        clearTimeout(flyoutTimer);
+        panelsEl?.classList.add('flyout-open');
+        filesIconBtn?.setAttribute('aria-expanded', 'true');
+    };
+
+    // 离开图标后留一点时间，让鼠标能移进浮层里继续操作
+    const scheduleCloseFilesFlyout = () => {
+        clearTimeout(flyoutTimer);
+        flyoutTimer = setTimeout(closeFilesFlyout, 180);
+    };
+
+    filesIconBtn?.addEventListener('mouseenter', openFilesFlyout);
+    filesIconBtn?.addEventListener('focus', openFilesFlyout);
+    filesIconBtn?.addEventListener('mouseleave', scheduleCloseFilesFlyout);
+    filesIconBtn?.addEventListener('blur', scheduleCloseFilesFlyout);
+    panelsEl?.addEventListener('mouseenter', () => clearTimeout(flyoutTimer));
+    panelsEl?.addEventListener('mouseleave', scheduleCloseFilesFlyout);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeFilesFlyout();
+    });
+
     iconButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             const panel = btn.getAttribute('data-panel');
@@ -431,6 +467,7 @@ export function setupSidebarCollapse() {
             sidebar.classList.remove('sidebar-collapsed');
             updateBodyClass(false);
             persistSidebarCollapsed(false);
+            closeFilesFlyout();
 
             collapseBtn.setAttribute('aria-label', 'Collapse sidebar');
             collapseBtn.setAttribute('title', 'Collapse sidebar');

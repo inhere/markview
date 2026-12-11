@@ -93,6 +93,14 @@ describe('layout CSS modes', () => {
         expect(overlaysCssText).not.toMatch(/\.image-modal-content img\s*\{[^}]*max-height:\s*90vh;/s);
     });
 
+    test('stacks the collapsed rail and opens the files list as a flyout', () => {
+        expect(sidebarCssText).toMatch(/\.sidebar-collapsed \.sidebar-header\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*center;/s);
+        expect(sidebarCssText).not.toMatch(/margin-top:\s*0x;/);
+        expect(sidebarCssText).toMatch(/body\.sidebar-collapsed \.files-pane \.sidebar-panels\.flyout-open\s*\{[^}]*position:\s*absolute;[^}]*left:\s*calc\(100% \+ 6px\);/s);
+        // 浮层要能伸出窄栏
+        expect(sidebarCssText).toMatch(/body\.sidebar-collapsed \.files-pane\s*\{[^}]*overflow:\s*visible;/s);
+    });
+
     test('gives file change notifications responsive reading width', () => {
         expect(overlaysCssText).toMatch(/\.file-change-toast\s*\{[^}]*width:\s*min\(520px,\s*calc\(100vw - 48px\)\);/s);
     });
