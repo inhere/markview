@@ -149,13 +149,16 @@
 .image-modal-content {
     max-width: 95vw;
     max-height: 90vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    /* 滚动容器：放大后的图片靠滚动查看，而不是用 max-* 反向压缩 */
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 .image-modal-content img {
-    max-width: 100%;
-    max-height: 90vh;
+    /* 100% 时按宽度适应视口（与正文 max-width:100% 的观感一致），纵向超出由容器滚动 */
+    max-width: 95vw;
+    max-height: none;
+    display: block;
     border-radius: 8px;
     box-shadow: 0 8px 32px rgba(0,0,0,0.5);
     border: none;

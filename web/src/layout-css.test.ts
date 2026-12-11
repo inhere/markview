@@ -87,6 +87,12 @@ describe('layout CSS modes', () => {
         expect(overlaysCssText).toMatch(/@media \(max-width:\s*1023px\)\s*\{[\s\S]*\.content-search-panel\s*\{[^}]*top:\s*12px;[^}]*bottom:\s*12px;/s);
     });
 
+    test('keeps the image modal a scrollable fit-by-width viewer', () => {
+        expect(overlaysCssText).toMatch(/\.image-modal-content\s*\{[^}]*display:\s*block;[^}]*overflow:\s*auto;/s);
+        expect(overlaysCssText).toMatch(/\.image-modal-content img\s*\{[^}]*max-width:\s*95vw;[^}]*max-height:\s*none;/s);
+        expect(overlaysCssText).not.toMatch(/\.image-modal-content img\s*\{[^}]*max-height:\s*90vh;/s);
+    });
+
     test('gives file change notifications responsive reading width', () => {
         expect(overlaysCssText).toMatch(/\.file-change-toast\s*\{[^}]*width:\s*min\(520px,\s*calc\(100vw - 48px\)\);/s);
     });

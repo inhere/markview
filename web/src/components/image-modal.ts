@@ -11,6 +11,24 @@ let currentZoom = 1.0;
 const minZoom = 0.3;
 const maxZoom = 3.0;
 
+export interface ImageSize {
+    width: number;
+    height: number;
+}
+
+// steppedZoom 在当前缩放上加减一档，保留 0.1 精度并夹在 [minZoom, maxZoom] 内。
+export function steppedZoom(current: number, step: number): number {
+    const next = Math.round((current + step) * 10) / 10;
+    return Math.min(maxZoom, Math.max(minZoom, next));
+}
+
+// zoomedImageSize 给出给定缩放下的图片布局尺寸。旧实现把容器固定 95vw/90vh 再用
+// transform 缩放，两者正好互相抵消，导致大图“放大”看不到变化；直接改图片自身的
+// 尺寸才能真放大，超出部分由弹窗内容区滚动。
+export function zoomedImageSize(base: ImageSize, zoom: number): ImageSize {
+    return { width: Math.round(base.width * zoom), height: Math.round(base.height * zoom) };
+}
+
 export function enhanceImagesInContent(contentRoot: HTMLElement) {
     convertSVGLinksToImages(contentRoot);
 
@@ -127,12 +145,14 @@ function openImageModal(src: string, alt?: string) {
     const img = document.createElement('img');
     img.src = src;
     if (alt) img.alt = alt;
-    img.style.maxWidth = '100%';
-    img.style.maxHeight = '90vh';
-    img.style.transform = 'scale(1)';
-    img.style.transition = 'transform 0.15s ease-out';
-    
+
     content.appendChild(img);
+
+    let baseSize: ImageSize | null = null;
+    const zoomTo = (zoom: number) => {
+        if (!baseSize) baseSize = fittedImageSize(img);
+        applyImageZoom(img, zoom, baseSize);
+    };
     
     let controls = document.getElementById('image-modal-controls');
     if (controls) controls.remove();
@@ -158,7 +178,7 @@ function openImageModal(src: string, alt?: string) {
             e.stopPropagation();
             const zoom = parseFloat((btn as HTMLElement).dataset.zoom || '1');
             currentZoom = zoom;
-            updateImageZoom(img, currentZoom);
+            zoomTo(currentZoom);
             controls!.querySelectorAll('[data-zoom]').forEach(node => node.classList.remove('active'));
             btn.classList.add('active');
         });
@@ -169,20 +189,20 @@ function openImageModal(src: string, alt?: string) {
     
     zoomInBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (currentZoom < maxZoom) {
-            currentZoom = Math.min(maxZoom, Math.round((currentZoom + 0.1) * 10) / 10);
-            updateImageZoom(img, currentZoom);
-            syncZoomPresetButtons(controls!);
-        }
+        const next = steppedZoom(currentZoom, 0.1);
+        if (next === currentZoom) return;
+        currentZoom = next;
+        zoomTo(currentZoom);
+        syncZoomPresetButtons(controls!);
     });
     
     zoomOutBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (currentZoom > minZoom) {
-            currentZoom = Math.max(minZoom, Math.round((currentZoom - 0.1) * 10) / 10);
-            updateImageZoom(img, currentZoom);
-            syncZoomPresetButtons(controls!);
-        }
+        const next = steppedZoom(currentZoom, -0.1);
+        if (next === currentZoom) return;
+        currentZoom = next;
+        zoomTo(currentZoom);
+        syncZoomPresetButtons(controls!);
     });
     
     closeBtn?.addEventListener('click', (e) => {
@@ -205,19 +225,42 @@ function closeImageModal() {
     }
 }
 
-function updateImageZoom(img: HTMLImageElement, zoom: number) {
+// fittedImageSize 量出图片“适应视口”时的尺寸。量之前先清掉内联尺寸，因为放大后的
+// 图片带着显式 px 宽高，不清掉量到的就是放大后的值。
+function fittedImageSize(img: HTMLImageElement): ImageSize {
+    const inlineWidth = img.style.width;
+    const inlineHeight = img.style.height;
+    img.style.width = '';
+    img.style.height = '';
+    const rect = img.getBoundingClientRect();
+    img.style.width = inlineWidth;
+    img.style.height = inlineHeight;
+
+    if (rect.width > 0 && rect.height > 0) {
+        return { width: rect.width, height: rect.height };
+    }
+    return { width: img.naturalWidth, height: img.naturalHeight };
+}
+
+// applyImageZoom 用显式 px 宽高表达缩放；100% 时清掉内联样式，回到 CSS 的适应视口尺寸。
+function applyImageZoom(img: HTMLImageElement, zoom: number, base: ImageSize) {
     const label = document.getElementById('image-zoom-level');
     if (label) label.textContent = `${Math.round(zoom * 100)}%`;
-    
-    img.style.transform = `scale(${zoom})`;
-    
-    if (zoom > 1) {
-        img.style.maxWidth = `${95 / zoom}vw`;
-        img.style.maxHeight = `${90 / zoom}vh`;
-    } else {
-        img.style.maxWidth = '100%';
-        img.style.maxHeight = '90vh';
+
+    if (Math.abs(zoom - 1) < 0.001 || base.width <= 0 || base.height <= 0) {
+        img.style.width = '';
+        img.style.height = '';
+        img.style.maxWidth = '';
+        img.style.maxHeight = '';
+        return;
     }
+
+    const size = zoomedImageSize(base, zoom);
+    // 放大时必须放开 CSS 的 max-width/max-height，否则 px 尺寸会被重新夹回视口内。
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+    img.style.width = `${size.width}px`;
+    img.style.height = `${size.height}px`;
 }
 
 function syncZoomPresetButtons(controls: HTMLElement) {
