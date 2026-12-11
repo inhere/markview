@@ -160,6 +160,48 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
+// handleCommentPreview 只渲染评论文件正文（去掉 front matter），供面板预览用。
+func (server *ProjectServer) handleCommentPreview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	file := strings.TrimSpace(strings.ReplaceAll(r.URL.Query().Get("file"), "\\", "/"))
+	if !IsCommentFileName(path.Base(file)) {
+		writeJSONError(w, http.StatusBadRequest, "file is not a comment file")
+		return
+	}
+
+	target, err := server.Root.Resolve("/" + strings.TrimLeft(file, "/"))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	info, err := os.Stat(target)
+	if err != nil || info.IsDir() {
+		writeJSONError(w, http.StatusNotFound, "comment file not found")
+		return
+	}
+
+	raw, err := os.ReadFile(target)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	_, body := splitCommentFrontMatter(string(raw))
+	html, err := renderMarkdownSource([]byte(body))
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(html))
+}
+
 // handleComments 服务评论读写：GET 列出某篇源文件的评论文件，POST 新建或覆盖一个评论文件。
 func (server *ProjectServer) handleComments(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {

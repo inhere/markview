@@ -259,6 +259,36 @@ func TestMarkdownChangeSkipsCommentFiles(t *testing.T) {
 	assert.Eq(t, "docs/guide.md", change.Rel)
 }
 
+func TestCommentPreviewRendersBodyWithoutFrontMatter(t *testing.T) {
+	created := time.Date(2026, 1, 11, 12, 0, 0, 0, time.Local)
+	content := commentContent("guide.md", created, created, "## 结构建议\n\n- 合并第一节\n")
+	server, _ := newCommentTestServer(t, map[string]string{
+		"guide.md":                        "# Guide",
+		"guide-mk-comments-2612111200.md": content,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/comments/preview?file=guide-mk-comments-2612111200.md", nil)
+	rec := httptest.NewRecorder()
+	server.handleCommentPreview(rec, req)
+
+	assert.Eq(t, http.StatusOK, rec.Code)
+	body := rec.Body.String()
+	assert.True(t, strings.Contains(body, "<h2"), "expected rendered heading: %s", body)
+	assert.True(t, strings.Contains(body, "合并第一节"))
+	// front matter 不能被渲染成元信息表格
+	assert.False(t, strings.Contains(body, "<table>"), "front matter rendered as table: %s", body)
+	assert.False(t, strings.Contains(body, "markview"))
+}
+
+func TestCommentPreviewRejectsNonCommentFile(t *testing.T) {
+	server, _ := newCommentTestServer(t, map[string]string{"guide.md": "# Guide"})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/comments/preview?file=guide.md", nil)
+	rec := httptest.NewRecorder()
+	server.handleCommentPreview(rec, req)
+	assert.Eq(t, http.StatusBadRequest, rec.Code)
+}
+
 func uniqueStrings(values []string) []string {
 	seen := map[string]struct{}{}
 	result := make([]string, 0, len(values))
