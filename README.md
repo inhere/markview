@@ -142,7 +142,7 @@ markview . "guide.md"
 
 ### Prerequisites
 
-- **Go** 1.25+
+- **Go** 1.26+
 - **Bun** 1.0+
 
 ### Project structure
