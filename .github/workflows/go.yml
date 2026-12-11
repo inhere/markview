@@ -40,6 +40,16 @@ jobs:
       with:
         bun-version: latest
 
+    - name: Mod tidy and bun install
+      run: |
+        go mod tidy
+        cd web && bun install
+
+    # main.go embeds web/dist, so the assets must be built before staticcheck
+    # type-checks the module (otherwise it reports a missing embed pattern).
+    - name: Build web assets
+      run: cd web && bun run build
+
     - name: Run staticcheck
       uses: reviewdog/action-staticcheck@v1
       if: ${{ matrix.os == 'ubuntu-latest' && matrix.go_version == 'stable' }}
@@ -52,14 +62,8 @@ jobs:
         # Exit with 1 when it finds at least one finding.
         fail_level: 'none'
 
-    - name: Mod tidy and bun install
-      run: |
-        go mod tidy
-        cd web && bun install
-
     - name: Run unit tests
       # run: go test -v -cover ./...
       # must add " for profile.cov on Windows OS
       run: |
-        cd web && bun run build
-        cd .. && go test -coverprofile="profile.cov" ./...
+        go test -coverprofile="profile.cov" ./...
