@@ -279,8 +279,13 @@ func (server *ProjectServer) commentWriteTarget(sourceAbs, sourceRel, file strin
 		return target, path.Base(rel), created, nil
 	}
 
-	for seq := 0; seq <= commentFileMaxSeq; seq++ {
-		candidate := commentFileName(filepath.Base(sourceAbs), now, seq)
+	// 同一分钟的第 1 份用无后缀名，第 2、3 份用 -2、-3，读起来就是“这一分钟的第几份”。
+	for copyIndex := 1; copyIndex <= commentFileMaxSeq; copyIndex++ {
+		suffix := 0
+		if copyIndex > 1 {
+			suffix = copyIndex
+		}
+		candidate := commentFileName(filepath.Base(sourceAbs), now, suffix)
 		candidatePath := filepath.Join(dir, candidate)
 		if _, statErr := os.Stat(candidatePath); statErr == nil {
 			continue

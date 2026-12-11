@@ -118,6 +118,27 @@ func TestSaveCommentSameMinuteAddsSequenceSuffix(t *testing.T) {
 	}
 }
 
+func TestCommentWriteTargetAddsSequenceSuffixWithinSameMinute(t *testing.T) {
+	server, dir := newCommentTestServer(t, map[string]string{"guide.md": "# Guide"})
+	sourceAbs := filepath.Join(dir, "guide.md")
+	fixed := time.Date(2026, 1, 11, 14, 30, 5, 0, time.Local)
+
+	first, firstName, _, err := server.commentWriteTarget(sourceAbs, "guide.md", "", fixed)
+	assert.NoErr(t, err)
+	assert.Eq(t, "guide-mk-comments-2601111430.md", firstName)
+	assert.NoErr(t, os.WriteFile(first, []byte("x"), 0o644))
+
+	second, secondName, _, err := server.commentWriteTarget(sourceAbs, "guide.md", "", fixed)
+	assert.NoErr(t, err)
+	assert.Eq(t, "guide-mk-comments-2601111430-2.md", secondName)
+	assert.NoErr(t, os.WriteFile(second, []byte("x"), 0o644))
+
+	third, thirdName, _, err := server.commentWriteTarget(sourceAbs, "guide.md", "", fixed)
+	assert.NoErr(t, err)
+	assert.Eq(t, "guide-mk-comments-2601111430-3.md", thirdName)
+	assert.True(t, third != "")
+}
+
 func TestSaveCommentOverwritesCommentFileKeepingCreated(t *testing.T) {
 	server, dir := newCommentTestServer(t, map[string]string{"guide.md": "# Guide"})
 	_, createdEntry := saveCommentRequest(t, server, commentSaveRequest{Source: "guide.md", Content: "旧内容"})
