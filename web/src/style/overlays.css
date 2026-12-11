@@ -1454,6 +1454,79 @@ div.mermaid {
     background: var(--bg-canvas);
     color: var(--text-heading);
 }
+.comment-panel-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.comment-panel-expand {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+.comment-panel-expand:hover,
+.comment-panel-expand[aria-pressed="true"] {
+    background: var(--bg-canvas);
+    color: var(--accent-primary);
+}
+.comment-panel-text[hidden],
+.comment-panel-preview[hidden],
+.comment-panel-mode[hidden] {
+    display: none;
+}
+.comment-panel-preview {
+    min-height: 120px;
+    overflow: auto;
+    padding: 2px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-body);
+}
+.comment-panel-preview > :first-child {
+    margin-top: 0;
+}
+.comment-panel-empty {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+.comment-panel-mode {
+    border: 1px solid var(--border-light);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.comment-panel-mode:hover {
+    color: var(--accent-primary);
+    border-color: var(--accent-border);
+}
+/* 放大态：宽高一起加大，方便看/改长评论 */
+.comment-panel--expanded {
+    width: min(760px, calc(100vw - 32px));
+    height: calc(100vh - 96px);
+    max-height: calc(100vh - 96px);
+}
+.comment-panel--expanded .comment-panel-body {
+    flex: 1;
+    overflow: hidden;
+}
+.comment-panel--expanded .comment-panel-preview {
+    flex: 1;
+    min-height: 0;
+}
+.comment-panel--expanded .comment-panel-text {
+    flex: 1;
+    max-height: none;
+    resize: none;
+}
 .comment-panel-body {
     display: flex;
     flex-direction: column;

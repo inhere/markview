@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import {
     buildQuoteBlock,
     commentDraftKey,
+    commentExpandedKey,
     selectionInContent,
     setupComments,
     resetCommentsForPage,
@@ -52,6 +53,7 @@ describe('comment helpers', () => {
 
     test('keys drafts per source file', () => {
         expect(commentDraftKey('docs/guide.md')).toBe('markview:comment-draft:docs/guide.md');
+        expect(commentExpandedKey()).toBe('markview:comment-expanded');
     });
 
     test('reads the selection only inside the content area', async () => {
@@ -82,7 +84,7 @@ describe('comment helpers', () => {
 });
 
 describe('comment panel', () => {
-    test('opens the panel and saves the whole text through the API', async () => {
+    test('renders saved comments, toggles editing and expands the panel', async () => {
         await withDOM(`<!doctype html><body>
             <button id="comment-toggle" hidden></button>
             <article id="content"><p>正文</p></article>
@@ -92,6 +94,9 @@ describe('comment panel', () => {
             globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
                 const url = String(input);
                 requests.push({ url, init });
+                if (url.includes('/api/comments/preview')) {
+                    return new Response('<h2>结构建议</h2><p>渲染后的评论</p>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+                }
                 if (url.startsWith('/api/comments') && (!init || init.method !== 'POST')) {
                     return new Response(JSON.stringify({ files: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
                 }
@@ -117,7 +122,7 @@ describe('comment panel', () => {
             textarea.dispatchEvent(new window.Event('input'));
 
             (document.getElementById('comment-save') as HTMLButtonElement).click();
-            await new Promise(resolve => setTimeout(resolve, 30));
+            await new Promise(resolve => setTimeout(resolve, 40));
 
             const saveRequest = requests.find(request => request.init?.method === 'POST');
             expect(saveRequest).toBeDefined();
@@ -131,8 +136,34 @@ describe('comment panel', () => {
             expect((document.getElementById('comment-status') as HTMLElement).textContent).toContain('已保存到');
             expect(window.localStorage.getItem(commentDraftKey('docs/guide.md'))).toContain('已保存的正文');
 
+            // 保存后默认用服务端渲染结果查看，而不是继续显示 textarea 文本
+            const preview = document.getElementById('comment-preview') as HTMLElement;
+            expect(preview.hidden).toBe(false);
+            expect(textarea.hidden).toBe(true);
+            expect(preview.textContent).toContain('渲染后的评论');
+            expect(preview.querySelector('h2')).not.toBeNull();
+            expect(requests.some(request => request.url.includes('/api/comments/preview'))).toBe(true);
+
+            // 「编辑」回到 textarea 并把按钮换成「预览」
+            const mode = document.getElementById('comment-mode') as HTMLButtonElement;
+            expect(mode.hidden).toBe(false);
+            expect(mode.textContent).toBe('编辑');
+            mode.click();
+            expect(textarea.hidden).toBe(false);
+            expect(preview.hidden).toBe(true);
+            expect(mode.textContent).toBe('预览');
+
+            // 放大按钮：宽高加大并记住选择
+            const expand = document.querySelector('.comment-panel-expand') as HTMLButtonElement;
+            expect(panel.classList.contains('comment-panel--expanded')).toBe(false);
+            expand.click();
+            expect(panel.classList.contains('comment-panel--expanded')).toBe(true);
+            expect(window.localStorage.getItem(commentExpandedKey())).toBe('true');
+            expand.click();
+            expect(panel.classList.contains('comment-panel--expanded')).toBe(false);
+
             resetCommentsForPage();
             expect(panel.hidden).toBe(true);
-        }) as unknown as (window: JSDOM['window'], document: Document) => void );
+        }) as unknown as (window: JSDOM['window'], document: Document) => Promise<void>);
     });
 });

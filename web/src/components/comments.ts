@@ -1,9 +1,11 @@
 import { readAppConfig } from '../app-config';
+import { ensureHighlightLanguages, safeHighlightElement } from '../highlight';
 import { projectURL } from '../project-url';
 import { readJSONScript } from '../util';
 
 // 评论（批注）面板：右上角固定抽屉，把整段文本写进
 // <源文件名>-mk-comments-<yymmddhhMM>.md，命名与内容规则由服务端 /api/comments 负责。
+// 查看已有评论时显示服务端渲染后的 markdown，需要改动再切到编辑态。
 
 export interface CommentFileEntry {
     file: string;
@@ -19,6 +21,7 @@ interface CommentDraft {
 
 const CURRENT_FILE_PATH_DATA_ID = 'current-file-path-data';
 const DRAFT_PREFIX = 'markview:comment-draft:';
+const EXPANDED_KEY = 'markview:comment-expanded';
 const NEW_FILE_OPTION = '';
 const COMMENT_ACTION_HEADER = 'X-MarkView-Action';
 const COMMENT_ACTION_VALUE = 'comments';
@@ -26,6 +29,11 @@ const COMMENT_ACTION_VALUE = 'comments';
 // commentDraftKey 按源文件区分草稿，刷新或跳转回来都不丢未保存内容。
 export function commentDraftKey(source: string): string {
     return `${DRAFT_PREFIX}${source}`;
+}
+
+// commentExpandedKey 记住面板是否处于放大态。
+export function commentExpandedKey(): string {
+    return EXPANDED_KEY;
 }
 
 // stripFrontMatter 去掉评论文件的 front matter，只把正文放进编辑框。
@@ -67,14 +75,18 @@ interface CommentPanelElements {
     panel: HTMLElement;
     select: HTMLSelectElement;
     textarea: HTMLTextAreaElement;
+    preview: HTMLElement;
     status: HTMLElement;
     save: HTMLButtonElement;
+    mode: HTMLButtonElement;
+    expand: HTMLButtonElement;
     close: HTMLButtonElement;
     toggle: HTMLButtonElement;
 }
 
 let panelElements: CommentPanelElements | null = null;
 let currentSource = '';
+let currentFile = '';
 let pendingQuote = '';
 let draftTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -116,6 +128,25 @@ function clearDraft(source: string) {
     }
 }
 
+function readExpanded(): boolean {
+    try {
+        return window.localStorage.getItem(EXPANDED_KEY) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function applyExpanded(elements: CommentPanelElements, expanded: boolean) {
+    elements.panel.classList.toggle('comment-panel--expanded', expanded);
+    elements.expand.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+    elements.expand.title = expanded ? '还原面板大小' : '放大面板';
+    try {
+        window.localStorage.setItem(EXPANDED_KEY, expanded ? 'true' : 'false');
+    } catch {
+        // 忽略
+    }
+}
+
 function setStatus(elements: CommentPanelElements, message: string) {
     elements.status.textContent = message;
 }
@@ -127,13 +158,18 @@ function buildPanel(): CommentPanelElements {
     panel.innerHTML = `
         <header class="comment-panel-header">
             <span class="comment-panel-title">写评论</span>
-            <button class="comment-panel-close" type="button" title="关闭评论面板" aria-label="关闭评论面板">×</button>
+            <span class="comment-panel-actions">
+                <button class="comment-panel-expand" type="button" title="放大面板" aria-label="放大面板" aria-pressed="false">⤢</button>
+                <button class="comment-panel-close" type="button" title="关闭评论面板" aria-label="关闭评论面板">×</button>
+            </span>
         </header>
         <div class="comment-panel-body">
             <select class="comment-panel-select" id="comment-file-select" aria-label="评论文件"></select>
+            <div class="comment-panel-preview" id="comment-preview" hidden></div>
             <textarea class="comment-panel-text" id="comment-text" placeholder="写下对这篇文章的评论，Ctrl/Cmd+Enter 保存"></textarea>
         </div>
         <footer class="comment-panel-footer">
+            <button class="comment-panel-mode" id="comment-mode" type="button" hidden>编辑</button>
             <span class="comment-panel-status" id="comment-status"></span>
             <button class="comment-panel-save" id="comment-save" type="button">保存</button>
         </footer>
@@ -144,8 +180,11 @@ function buildPanel(): CommentPanelElements {
         panel,
         select: panel.querySelector('.comment-panel-select') as HTMLSelectElement,
         textarea: panel.querySelector('.comment-panel-text') as HTMLTextAreaElement,
+        preview: panel.querySelector('.comment-panel-preview') as HTMLElement,
         status: panel.querySelector('.comment-panel-status') as HTMLElement,
         save: panel.querySelector('.comment-panel-save') as HTMLButtonElement,
+        mode: panel.querySelector('.comment-panel-mode') as HTMLButtonElement,
+        expand: panel.querySelector('.comment-panel-expand') as HTMLButtonElement,
         close: panel.querySelector('.comment-panel-close') as HTMLButtonElement,
         toggle: document.getElementById('comment-toggle') as HTMLButtonElement,
     };
@@ -165,6 +204,40 @@ function renderFileOptions(elements: CommentPanelElements, files: CommentFileEnt
         elements.select.appendChild(option);
     });
     elements.select.value = files.some(entry => entry.file === selected) ? selected : NEW_FILE_OPTION;
+}
+
+function showEditor(elements: CommentPanelElements, file: string) {
+    elements.preview.hidden = true;
+    elements.textarea.hidden = false;
+    elements.mode.hidden = file === '';
+    elements.mode.textContent = '预览';
+    elements.textarea.focus();
+}
+
+async function showPreview(elements: CommentPanelElements, file: string) {
+    if (!file) {
+        showEditor(elements, '');
+        return;
+    }
+    elements.preview.hidden = false;
+    elements.textarea.hidden = true;
+    elements.mode.hidden = false;
+    elements.mode.textContent = '编辑';
+    elements.preview.textContent = '加载中…';
+
+    const response = await fetch(apiURL(`/preview?file=${encodeURIComponent(file)}`), { cache: 'no-store' });
+    if (!response.ok) {
+        throw new Error(`渲染评论失败（${response.status}）`);
+    }
+    // 服务端已经去掉 front matter 只渲染正文，不会把元信息渲染成表格。
+    const html = (await response.text()).trim();
+    elements.preview.innerHTML = html || '<p class="comment-panel-empty">这条评论还没有内容。</p>';
+    elements.preview.querySelectorAll('pre code').forEach(block => {
+        if (block instanceof HTMLElement) {
+            ensureHighlightLanguages();
+            safeHighlightElement(block);
+        }
+    });
 }
 
 async function loadFiles(source: string): Promise<CommentFileEntry[]> {
@@ -205,6 +278,23 @@ async function saveComment(source: string, file: string, content: string): Promi
     };
 }
 
+async function selectExistingFile(elements: CommentPanelElements, file: string) {
+    if (!file) {
+        currentFile = '';
+        elements.textarea.value = '';
+        showEditor(elements, '');
+        return;
+    }
+    currentFile = file;
+    try {
+        elements.textarea.value = await loadCommentBody(file);
+        await showPreview(elements, file);
+        setStatus(elements, '');
+    } catch (error) {
+        setStatus(elements, error instanceof Error ? error.message : '读取评论文件失败');
+    }
+}
+
 async function openPanel(elements: CommentPanelElements) {
     const source = currentSourcePath();
     if (!source) {
@@ -212,35 +302,42 @@ async function openPanel(elements: CommentPanelElements) {
     }
     currentSource = source;
     elements.panel.hidden = false;
+    applyExpanded(elements, readExpanded());
 
     const draft = readDraft(source);
     // 点击按钮时浏览器可能已经收起选区，所以优先用 mousedown 时抓到的文本。
     const quoted = pendingQuote || selectionInContent(document.getElementById('content'));
     pendingQuote = '';
-    elements.textarea.value = draft?.content ?? '';
     setStatus(elements, '');
 
     try {
         const files = await loadFiles(source);
         renderFileOptions(elements, files, draft?.file ?? '');
-        if (draft?.file && draft.content) {
-            elements.textarea.value = draft.content;
-        } else if (elements.select.value) {
-            elements.textarea.value = await loadCommentBody(elements.select.value);
-        }
     } catch (error) {
         setStatus(elements, error instanceof Error ? error.message : '加载评论失败');
     }
 
-    if (!elements.textarea.value && quoted) {
-        elements.textarea.value = buildQuoteBlock(quoted);
+    const selected = elements.select.value;
+    if (draft?.content) {
+        currentFile = draft.file;
+        elements.textarea.value = draft.content;
+        showEditor(elements, draft.file);
+        return;
     }
-    elements.textarea.focus();
+    if (selected) {
+        await selectExistingFile(elements, selected);
+        return;
+    }
+
+    currentFile = '';
+    elements.textarea.value = quoted ? buildQuoteBlock(quoted) : '';
+    showEditor(elements, '');
 }
 
 function closePanel(elements: CommentPanelElements) {
     elements.panel.hidden = true;
     currentSource = '';
+    currentFile = '';
 }
 
 function scheduleDraftSave(elements: CommentPanelElements) {
@@ -267,6 +364,7 @@ export function setupComments() {
     const elements = buildPanel();
     panelElements = elements;
     syncToggleVisibility(elements.toggle);
+    applyExpanded(elements, readExpanded());
 
     elements.toggle?.addEventListener('mousedown', () => {
         pendingQuote = selectionInContent(document.getElementById('content'));
@@ -282,21 +380,24 @@ export function setupComments() {
 
     elements.close.addEventListener('click', () => closePanel(elements));
 
-    elements.select.addEventListener('change', async () => {
-        if (!currentSource) {
+    elements.expand.addEventListener('click', () => {
+        applyExpanded(elements, !elements.panel.classList.contains('comment-panel--expanded'));
+    });
+
+    elements.mode.addEventListener('click', () => {
+        if (elements.mode.textContent === '编辑') {
+            showEditor(elements, currentFile);
             return;
         }
-        if (!elements.select.value) {
-            elements.textarea.value = '';
-            setStatus(elements, '');
-            return;
+        if (currentFile) {
+            void showPreview(elements, currentFile).catch(error => {
+                setStatus(elements, error instanceof Error ? error.message : '渲染评论失败');
+            });
         }
-        try {
-            elements.textarea.value = await loadCommentBody(elements.select.value);
-            setStatus(elements, '');
-        } catch (error) {
-            setStatus(elements, error instanceof Error ? error.message : '读取评论文件失败');
-        }
+    });
+
+    elements.select.addEventListener('change', () => {
+        void selectExistingFile(elements, elements.select.value);
     });
 
     elements.textarea.addEventListener('input', () => scheduleDraftSave(elements));
@@ -331,8 +432,10 @@ async function handleSave(elements: CommentPanelElements) {
         setStatus(elements, `已保存到 ${saved.name}`);
         const files = await loadFiles(currentSource);
         renderFileOptions(elements, files, saved.file);
+        currentFile = saved.file;
         elements.textarea.value = await loadCommentBody(saved.file);
         writeDraft(currentSource, { file: saved.file, content: elements.textarea.value });
+        await showPreview(elements, saved.file);
     } catch (error) {
         setStatus(elements, error instanceof Error ? error.message : '保存失败');
     } finally {
