@@ -68,6 +68,7 @@ import {
 } from './components/link-preview';
 import { enhanceCodeBlocks } from './components/code-copy';
 import { enhanceTablesInContent } from './components/table-overflow';
+import { resetCommentsForPage, setupComments } from './components/comments';
 import { readAppConfig } from './app-config';
 import { projectURL } from './project-url';
 import type { AppConfig, AppLayout } from './app-config';
@@ -130,6 +131,8 @@ async function enhancePageContent() {
     await enhanceMermaidContent(contentRoot);
     enhanceImagesInContent(contentRoot);
     enhanceTablesInContent(contentRoot);
+    // 站内导航后重新判定右上角「写评论」按钮（目录页不能写）。
+    resetCommentsForPage();
 }
 
 function setupToolbar(appConfig: AppConfig, initialLayout: AppLayout) {
@@ -442,6 +445,7 @@ function setupOnce() {
     setupImageModal();
     setupLinkPreview();
     setupContentSearch();
+    setupComments();
     setupTocToggle({ documentRef: document });
     const sidebarPrefs = readSidebarPreferences();
     applyInitialSidebarWidth(sidebarPrefs.sidebarWidth);

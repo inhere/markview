@@ -101,6 +101,10 @@ describe('layout CSS modes', () => {
         expect(sidebarCssText).toMatch(/body\.sidebar-collapsed \.files-pane\s*\{[^}]*overflow:\s*visible;/s);
     });
 
+    test('keeps the comment panel fixed at the top right', () => {
+        expect(overlaysCssText).toMatch(/\.comment-panel\s*\{[^}]*position:\s*fixed;[^}]*top:\s*64px;[^}]*right:\s*16px;[^}]*max-height:\s*calc\(100vh - 96px\);/s);
+    });
+
     test('gives file change notifications responsive reading width', () => {
         expect(overlaysCssText).toMatch(/\.file-change-toast\s*\{[^}]*width:\s*min\(520px,\s*calc\(100vw - 48px\)\);/s);
     });
