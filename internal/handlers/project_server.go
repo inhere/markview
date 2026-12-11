@@ -32,6 +32,7 @@ func NewProjectServer(cfg config.Config, root ProjectRoot, events *EventHub, con
 	mux.HandleFunc("/sse", events.HandleSSE)
 	mux.Handle("/api/search", http.TimeoutHandler(http.HandlerFunc(server.handleSearch), 10*time.Second, "request timeout"))
 	mux.Handle("/api/file-tree", http.TimeoutHandler(http.HandlerFunc(server.handleFileTree), 10*time.Second, "request timeout"))
+	mux.Handle("/api/comments", http.TimeoutHandler(http.HandlerFunc(server.handleComments), 10*time.Second, "request timeout"))
 	mux.HandleFunc("/", server.handlePage)
 	server.mux = mux
 	return server

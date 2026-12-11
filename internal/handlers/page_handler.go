@@ -670,6 +670,10 @@ func buildFileTreeDir(absDir, relativeDir string, cfg config.Config) ([]FileTree
 		if !utils.IsMarkdownFile(entry.Name()) {
 			continue
 		}
+		// 评论文件默认不进文件树/目录列表，入口在右侧「写评论」面板。
+		if IsCommentFileName(entry.Name()) {
+			continue
+		}
 		if relativeDir != "" && strings.EqualFold(entry.Name(), "index.md") {
 			continue
 		}

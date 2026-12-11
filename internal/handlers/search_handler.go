@@ -60,6 +60,11 @@ func handleSearchForConfig(w http.ResponseWriter, r *http.Request, cfg config.Co
 			return nil
 		}
 
+		// 评论文件在文件树里也是隐藏的，搜索不应把它们吐出来。
+		if IsCommentFileName(d.Name()) {
+			return nil
+		}
+
 		// Skip index.md in subdirectories
 		relPath, _ := filepath.Rel(targetDir, path)
 		if strings.Contains(filepath.Dir(relPath), string(filepath.Separator)) &&

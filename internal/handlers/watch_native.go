@@ -46,6 +46,10 @@ func markdownChangeFromRel(rel, op string, cfg config.Config) (nativeChange, boo
 	if !strings.EqualFold(filepath.Ext(rel), ".md") {
 		return nativeChange{}, false
 	}
+	// 评论文件不参与重载：保存评论时不该把正文页面整个刷掉。
+	if IsCommentFileName(rel) {
+		return nativeChange{}, false
+	}
 
 	dir := filepath.ToSlash(filepath.Dir(rel))
 	if dir == "." {
