@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { JSDOM } from 'jsdom';
 import { fileChangeURL, setupLiveReloadStatus } from './live-status';
 
+// 单标签页模式：不启用 Web Locks / BroadcastChannel 共享，直接使用传入的 fake EventSource。
+const singleTab = { deps: { locks: null } };
+
 describe('live reload status', () => {
     test('restores live status after reconnecting from offline', () => {
         const source: {
@@ -17,7 +20,7 @@ describe('live reload status', () => {
         const liveDot = createFakeDot();
         const statusText = { innerText: 'Live' };
 
-        setupLiveReloadStatus(source, liveDot, statusText, async () => {});
+        setupLiveReloadStatus(() => source, liveDot, statusText, async () => {}, singleTab);
 
         source.onerror?.();
         expect(statusText.innerText).toBe('Offline');
@@ -40,7 +43,7 @@ describe('live reload status', () => {
         })));
 
         await withFileTreeDOM(async () => {
-            setupLiveReloadStatus(source, null, null, async () => {});
+            setupLiveReloadStatus(() => source, null, null, async () => {}, singleTab);
             source.onmessage?.({
                 data: JSON.stringify({ type: 'reload', files }),
             });
@@ -65,7 +68,7 @@ describe('live reload status', () => {
                 return new Response('[]', { status: 200 });
             }) as typeof fetch;
             try {
-                setupLiveReloadStatus(source, null, null, async () => {});
+                setupLiveReloadStatus(() => source, null, null, async () => {}, singleTab);
                 expect(fileChangeURL('docs/<unsafe>.md')).toBe('/p/aaaaaaaaaaaa/docs/%3Cunsafe%3E.md');
 
                 source.onopen?.();
@@ -91,7 +94,7 @@ describe('live reload status', () => {
             };
 
             try {
-                setupLiveReloadStatus(source, null, null, async () => {});
+                setupLiveReloadStatus(() => source, null, null, async () => {}, singleTab);
 
                 source.onopen?.();
                 await flushPromises();
@@ -121,9 +124,9 @@ describe('live reload status', () => {
             };
 
             try {
-                setupLiveReloadStatus(source, null, null, async () => {
+                setupLiveReloadStatus(() => source, null, null, async () => {
                     pageRefreshCount++;
-                });
+                }, singleTab);
 
                 source.onmessage?.({
                     data: JSON.stringify({
@@ -154,9 +157,9 @@ describe('live reload status', () => {
             };
 
             try {
-                setupLiveReloadStatus(source, null, null, async () => {
+                setupLiveReloadStatus(() => source, null, null, async () => {
                     pageRefreshCount++;
-                });
+                }, singleTab);
 
                 source.onmessage?.({
                     data: JSON.stringify({

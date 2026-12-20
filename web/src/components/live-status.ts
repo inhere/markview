@@ -1,10 +1,12 @@
 import { renderFileTree, type FileTreeNode } from './sidebar';
 import { projectURL } from '../project-url';
+import { startLiveShare, type LiveShareDeps } from './live-share';
 
 interface ReloadEventSource {
     onopen: null | (() => void);
     onerror: null | (() => void);
     onmessage: null | ((event: { data: string }) => void);
+    close?: () => void;
 }
 
 interface StatusDot {
@@ -242,25 +244,22 @@ export function fileChangeURL(path: string): string {
     return projectURL('/' + normalizeFilePath(path).split('/').map(encodeURIComponent).join('/'));
 }
 
+export interface LiveReloadOptions {
+    /** 共享 SSE 的分组键；--global 下用项目 basePath，单项目用 '/'。 */
+    shareKey?: string;
+    deps?: LiveShareDeps;
+}
+
 export function setupLiveReloadStatus(
-    evtSource: ReloadEventSource,
+    connect: () => ReloadEventSource,
     liveDot: StatusDot | null,
     statusText: StatusText | null,
     refreshCurrentPage: () => Promise<void>,
-) {
-    let hasOpened = false;
-
-    evtSource.onopen = () => {
-        if (hasOpened) {
-            void refreshFileTree();
-        }
-        hasOpened = true;
-        setLiveState(liveDot, statusText);
-    };
-
-    evtSource.onmessage = event => {
-        console.log('Received message:', event.data);
-        const msg = parseReloadMessage(event.data);
+    options: LiveReloadOptions = {},
+): () => void {
+    const handleReloadData = (data: string) => {
+        console.log('Received message:', data);
+        const msg = parseReloadMessage(data);
         if (!msg) {
             return;
         }
@@ -293,16 +292,55 @@ export function setupLiveReloadStatus(
         }
     };
 
-    evtSource.onerror = () => {
-        if (liveDot) {
-            liveDot.style.backgroundColor = 'var(--status-warn)';
-        }
-        if (statusText) {
-            statusText.innerText = 'Offline';
-        }
-
-        hideToast();
-    };
+    return startLiveShare(
+        options.shareKey ?? 'default',
+        {
+            connect(api) {
+                const evtSource = connect();
+                let hasOpened = false;
+                evtSource.onopen = () => {
+                    if (hasOpened) {
+                        // 重连后补刷文件树：leader 本地刷一次，其他标签页经广播各刷一次
+                        api.publishResync();
+                    }
+                    hasOpened = true;
+                    api.publishState('live');
+                };
+                evtSource.onmessage = event => {
+                    api.publishReload(event.data);
+                };
+                evtSource.onerror = () => {
+                    api.publishState('offline');
+                };
+                return {
+                    close() {
+                        evtSource.onopen = null;
+                        evtSource.onmessage = null;
+                        evtSource.onerror = null;
+                        evtSource.close?.();
+                    },
+                };
+            },
+            onReload: handleReloadData,
+            onState(state) {
+                if (state === 'live') {
+                    setLiveState(liveDot, statusText);
+                    return;
+                }
+                if (liveDot) {
+                    liveDot.style.backgroundColor = 'var(--status-warn)';
+                }
+                if (statusText) {
+                    statusText.innerText = 'Offline';
+                }
+                hideToast();
+            },
+            onResync() {
+                void refreshFileTree();
+            },
+        },
+        options.deps,
+    );
 }
 
 function setLiveState(liveDot: StatusDot | null, statusText: StatusText | null) {

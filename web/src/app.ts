@@ -458,10 +458,16 @@ function setupOnce() {
         highlightTOC();
     });
 
-    const evtSource = new EventSource(projectURL('/sse', appConfig.basePath));
     const liveDot = document.getElementById('live-dot');
     const statusText = document.getElementById('status-text');
-    setupLiveReloadStatus(evtSource, liveDot, statusText, refreshCurrentPage);
+    // 同源多标签页只让一个标签页建立 SSE（Web Locks 选 leader），其余标签页通过 BroadcastChannel 接收
+    setupLiveReloadStatus(
+        () => new EventSource(projectURL('/sse', appConfig.basePath)),
+        liveDot,
+        statusText,
+        refreshCurrentPage,
+        { shareKey: appConfig.basePath || '/' },
+    );
 
     setupCompleted = true;
 }
