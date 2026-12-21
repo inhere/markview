@@ -7,7 +7,7 @@ require (
 	github.com/gookit/cliui v0.5.6
 	github.com/gookit/color v1.6.3
 	github.com/gookit/goutil v0.10.0
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	github.com/yuin/goldmark-emoji v1.0.6
 	github.com/yuin/goldmark-meta v1.1.0
 	golang.org/x/sys v0.51.0
