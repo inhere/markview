@@ -62,6 +62,7 @@ import {
 import {
     configureLinkPreview,
     enhanceLinksInContent,
+    isImagePreviewPath,
     isPreviewableContentPath,
     openPreviewPanel,
     setupLinkPreview,
@@ -401,7 +402,7 @@ function resolveNavigationTarget(anchor: HTMLAnchorElement, event: MouseEvent): 
         return { kind: 'hash', url };
     }
 
-    if (isPreviewableContentPath(url.pathname)) {
+    if (isPreviewableContentPath(url.pathname) || isImagePreviewPath(url.pathname)) {
         return { kind: 'preview', url };
     }
 

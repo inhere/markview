@@ -41,9 +41,13 @@ async function enhancePreviewContent(contentRoot: HTMLElement) {
     enhanceImagesInContent(contentRoot);
 }
 
+// 图片直接显示在分屏预览面板中
+const IMAGE_PREVIEW_EXTENSIONS = [
+    '.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp', '.avif',
+];
+
 // 静态资源扩展名
 const STATIC_RESOURCE_EXTENSIONS = [
-    '.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp', '.avif',
     '.mp4', '.webm', '.mp3', '.ogg', '.wav', '.pdf', '.zip', '.tar', '.gz'
 ];
 
@@ -85,6 +89,15 @@ export function isHTMLPreviewPath(pathname: string): boolean {
     return pathname.split(/[?#]/, 1)[0].toLowerCase().endsWith('.html');
 }
 
+export function isImagePreviewPath(pathname: string): boolean {
+    const lowerPath = pathname.split(/[?#]/, 1)[0].toLowerCase();
+    return IMAGE_PREVIEW_EXTENSIONS.some(ext => lowerPath.endsWith(ext));
+}
+
+export function buildImageFilePreview(url: string): string {
+    return `<img class="preview-image" src="${escapeHtml(url)}" alt="">`;
+}
+
 export function buildHTMLFilePreview(url: string): string {
     return `<iframe class="preview-html-frame" src="${escapeHtml(url)}" title="HTML preview"></iframe>`;
 }
@@ -119,13 +132,16 @@ function shouldShowPreviewButton(anchor: HTMLAnchorElement): boolean {
     const pathname = url.pathname;
     const lowerPathname = pathname.toLowerCase();
 
-    // 排除静态资源
+    // 排除 download 属性
+    if (anchor.hasAttribute('download')) return false;
+
+    // 图片链接（如 [图片](a.png) 或以 a 包裹 img）也可在分屏面板中预览
+    if (isImagePreviewPath(pathname)) return true;
+
+    // 排除其余静态资源
     for (const ext of STATIC_RESOURCE_EXTENSIONS) {
         if (lowerPathname.endsWith(ext)) return false;
     }
-
-    // 排除 download 属性
-    if (anchor.hasAttribute('download')) return false;
 
     // 站内路径：检查是否为 .md 或无扩展名
     const lastSegment = pathname.split('/').filter(Boolean).pop() || '';
@@ -199,6 +215,9 @@ export function enhanceLinksInContent(root: HTMLElement): void {
         // 为链接创建包装容器（用于定位按钮）
         const wrapper = document.createElement('span');
         wrapper.className = 'link-preview-wrapper';
+        if (anchor.querySelector('img')) {
+            wrapper.classList.add('link-preview-wrapper--image');
+        }
         anchor.parentNode?.insertBefore(wrapper, anchor);
         wrapper.appendChild(anchor);
 
@@ -325,7 +344,7 @@ function handlePreviewContentClick(event: MouseEvent): void {
         return;
     }
 
-    if (!isPreviewableContentPath(url.pathname) && !isInlineNavigablePath(url.pathname)) {
+    if (!isPreviewableContentPath(url.pathname) && !isInlineNavigablePath(url.pathname) && !isImagePreviewPath(url.pathname)) {
         return;
     }
 
@@ -343,7 +362,8 @@ async function loadInternalContent(url: string): Promise<void> {
         const isExternalIframePreview = targetUrl.origin !== window.location.origin && isAllowedIframeURL(targetUrl);
         const isContentPreview = isPreviewableContentPath(targetUrl.pathname);
         const isHTMLPreview = isHTMLPreviewPath(targetUrl.pathname);
-        if (!isContentPreview && !isExternalIframePreview) {
+        const isImagePreview = isImagePreviewPath(targetUrl.pathname);
+        if (!isContentPreview && !isExternalIframePreview && !isImagePreview) {
             targetUrl.searchParams.set('q', 'main');
         }
 
@@ -354,6 +374,8 @@ async function loadInternalContent(url: string): Promise<void> {
         if (isHTMLPreview || isExternalIframePreview) {
             contentHTML = buildHTMLFilePreview(targetUrl.toString());
             bodyPadding = '0';
+        } else if (isImagePreview) {
+            contentHTML = buildImageFilePreview(targetUrl.toString());
         } else {
             console.log('[link-preview] loading:', targetUrl.toString());
             const response = await fetch(targetUrl.toString(), {

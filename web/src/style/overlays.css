@@ -309,6 +309,10 @@
     position: relative;
     display: inline;
 }
+.link-preview-wrapper--image {
+    display: inline-block;
+    max-width: 100%;
+}
 
 .link-preview-btn {
     position: absolute;

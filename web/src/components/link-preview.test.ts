@@ -3,10 +3,12 @@ import { JSDOM } from 'jsdom';
 import {
     buildHTMLFilePreview,
     buildHighlightedFilePreview,
+    buildImageFilePreview,
     configureLinkPreview,
     detectPreviewFileLanguage,
     enhanceLinksInContent,
     isAllowedIframeURL,
+    isImagePreviewPath,
     isPreviewableContentPath,
     openPreviewPanel,
 } from './link-preview';
@@ -108,6 +110,38 @@ describe('link preview content files', () => {
         expect(html).toContain('class="preview-html-frame"');
         expect(html).toContain('src="http://127.0.0.1/pages/demo.html?theme=dark"');
         expect(html).not.toContain('<pre class="preview-file-code">');
+    });
+
+    test('recognizes image paths and renders image preview markup', () => {
+        expect(isImagePreviewPath('/assets/logo.png')).toBe(true);
+        expect(isImagePreviewPath('/assets/photo.JPG?size=2')).toBe(true);
+        expect(isImagePreviewPath('/assets/icon.svg#layer')).toBe(true);
+        expect(isImagePreviewPath('/files/archive.zip')).toBe(false);
+
+        const html = buildImageFilePreview('http://127.0.0.1/assets/a&b.png');
+        expect(html).toContain('<img');
+        expect(html).toContain('class="preview-image"');
+        expect(html).toContain('src="http://127.0.0.1/assets/a&amp;b.png"');
+    });
+
+    test('adds preview button for image links but not other static resources', () => {
+        withDOM(`<!DOCTYPE html><body>
+            <article id="content">
+                <a href="/assets/logo.png">logo</a>
+                <a href="/assets/photo.jpg"><img src="/assets/thumb.jpg"></a>
+                <a href="/files/archive.zip">zip</a>
+            </article>
+        </body>`, document => {
+            const content = document.getElementById('content') as HTMLElement;
+
+            enhanceLinksInContent(content);
+
+            expect(content.querySelectorAll('.link-preview-wrapper')).toHaveLength(2);
+            expect(content.querySelectorAll('.link-preview-btn')).toHaveLength(2);
+            expect(content.querySelector('a[href="/assets/photo.jpg"]')?.closest('.link-preview-wrapper')?.classList.contains('link-preview-wrapper--image')).toBe(true);
+            expect(content.querySelector('a[href="/assets/logo.png"]')?.closest('.link-preview-wrapper')?.classList.contains('link-preview-wrapper--image')).toBe(false);
+            expect(content.querySelector('a[href="/files/archive.zip"]')?.closest('.link-preview-wrapper')).toBeNull();
+        });
     });
 
     test('adds preview button for json links', () => {
@@ -242,6 +276,34 @@ describe('link preview content files', () => {
 
                 expect(document.querySelector('.preview-body a')?.getAttribute('href')).toBe('/docs/basics.md');
                 expect(document.querySelector('.preview-body img')?.getAttribute('src')).toBe('/assets/logo.svg');
+            } finally {
+                globalThis.fetch = previousFetch;
+            }
+        });
+    });
+
+    test('opens image links directly in the preview panel without fetching html', async () => {
+        await withAsyncDOM(`<!DOCTYPE html><body>
+            <aside id="preview-panel" style="display: none;">
+                <button class="preview-close" type="button"></button>
+                <div class="preview-loading"></div>
+                <div class="preview-body"></div>
+                <div class="preview-error"></div>
+            </aside>
+        </body>`, async (document) => {
+            let fetchCalled = false;
+            const previousFetch = globalThis.fetch;
+            globalThis.fetch = (async () => {
+                fetchCalled = true;
+                throw new Error('image preview should not fetch html');
+            }) as typeof fetch;
+
+            try {
+                openPreviewPanel('http://127.0.0.1/assets/logo.png?size=2');
+                await flushAsyncPreviewWork();
+
+                expect(fetchCalled).toBe(false);
+                expect(document.querySelector('.preview-body img')?.getAttribute('src')).toBe('http://127.0.0.1/assets/logo.png?size=2');
             } finally {
                 globalThis.fetch = previousFetch;
             }
